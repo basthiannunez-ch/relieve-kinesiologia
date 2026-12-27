@@ -287,7 +287,7 @@
     if (r.nota) { const n = document.createElement("p"); n.className = "meta"; n.textContent = "Nota: " + r.nota; el.append(n); }
     const row = document.createElement("div"); row.className = "row";
     const texto = r.estado === "aceptada"
-      ? "Hola " + r.nombre + ", te escribimos de Relieve 🌿 Tu hora quedó confirmada para el " + fechaLarga(r.fecha) + " de " + rango(r.hora, r.bloques) + (sedeNom ? " en " + sedeNom.replace("Sede ", "nuestra sede ") : "") + ". ¡Te esperamos!"
+      ? "Hola " + r.nombre + ", te escribimos de Relieve 🌿 Tu hora quedó confirmada para el " + fechaLarga(r.fecha) + " de " + rango(r.hora, r.bloques) + (sedeNom ? " en " + sedeNom.replace("Sede ", "nuestra sede ") : "") + ". ¡Te esperamos!" + (r.sede && window.SEDES[r.sede] && window.SEDES[r.sede].mapa ? "\nCómo llegar: " + window.SEDES[r.sede].mapa : "")
       : "Hola " + r.nombre + ", te escribimos de Relieve 🌿 sobre tu reserva del " + fechaLarga(r.fecha) + " de " + rango(r.hora, r.bloques) + ".";
     const aw = document.createElement("a"); aw.href = "https://wa.me/" + wa(r.telefono) + "?text=" + encodeURIComponent(texto); aw.target = "_blank"; aw.rel = "noopener";
     aw.textContent = r.estado === "aceptada" ? "Enviar confirmación por WhatsApp" : "Escribirle por WhatsApp";

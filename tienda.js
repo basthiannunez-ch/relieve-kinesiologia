@@ -275,6 +275,8 @@
       el("p", "pay-title", "¡Listo, " + nombre.split(" ")[0] + "! Tu hora quedó agendada."),
       el("p", "cart-note", cuando + ". Esa hora ya es tuya; te escribiremos por WhatsApp con la confirmación.")
     );
+    const sd = SEDES[out.sede] || SEDES[sede];
+    if (sd && sd.mapa) { const m = el("a", "link", "Cómo llegar a " + sd.nombre.replace("Sede ", "")); m.href = sd.mapa; m.target = "_blank"; m.rel = "noopener"; rBody.append(m); }
     const waTxt = "Hola Relieve, acabo de agendar una hora para el " + cuando + " 🌿\n" + lines.join("\n") + "\nTotal: " + clp(total()) + (out.transferencia ? "\nTe envío el comprobante de transferencia." : "\n¿Cómo hago el pago?");
     const transfer = () => {
       if (!out.transferencia) return null;

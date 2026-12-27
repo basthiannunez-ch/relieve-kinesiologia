@@ -32,8 +32,8 @@ globalThis.CATALOGO = [
 ];
 // Sedes: la clienta elige dónde atenderse al reservar. Cada sede tiene su horario (api/_agenda.js, HORAS_BASE).
 globalThis.SEDES = {
-  "la-herradura": { nombre: "Sede La Herradura", direccion: "Pasaje Bucanero casa #13, La Herradura, Coquimbo", horario: "Lun a sáb · 9 a 14 y 15 a 18 h" },
-  "las-tacas": { nombre: "Sede Las Tacas", direccion: "Las Tacas, Sector Norte, Coquimbo", horario: "Lun a sáb · 15 a 19 h" },
+  "la-herradura": { nombre: "Sede La Herradura", direccion: "Pasaje Bucanero casa #13, La Herradura, Coquimbo", horario: "Lun a sáb · 9 a 14 y 15 a 18 h", mapa: "https://www.google.com/maps/dir/?api=1&destination=Pasaje+Bucanero+13,+La+Herradura,+Coquimbo" },
+  "las-tacas": { nombre: "Sede Las Tacas", direccion: "Las Tacas, Sector Norte, Coquimbo", horario: "Lun a sáb · 15 a 19 h", mapa: "https://www.google.com/maps/dir/?api=1&destination=-30.081896,-71.371041" },
 };
 globalThis.sedePermite = function (sede, id) {
   const s = (globalThis.CATALOGO || []).find((x) => x.id === id);
