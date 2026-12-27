@@ -15,7 +15,7 @@ async function leerCuerpo(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); } catch { return {}; }
 }
 
-const ABONO = 10000;
+const ABONO = 10000; // se paga para reservar la hora; el resto se paga en la consulta
 
 export default async function handler(req, res) {
   const token = process.env.MP_ACCESS_TOKEN;
@@ -32,10 +32,9 @@ export default async function handler(req, res) {
   if (!items.length) return json(res, 400, { error: "El carrito está vacío." });
 
   const reserva = /^[a-z0-9]{6,24}$/.test(String(body.reserva || "")) ? String(body.reserva) : "";
-  const unidades = items.reduce((t, i) => t + i.qty, 0);
   const detalle = items.map((i) => i.qty + " x " + i.s.nombre).join(", ").slice(0, 240);
   const mpItems = body.modo === "abono"
-    ? [{ title: "Abono de reserva Relieve", description: detalle, quantity: unidades, unit_price: ABONO, currency_id: "CLP" }]
+    ? [{ title: "Reserva de hora Relieve", description: detalle, quantity: 1, unit_price: ABONO, currency_id: "CLP" }]
     : items.map((i) => ({ id: i.s.id, title: i.s.nombre, description: i.s.detalle, quantity: i.qty, unit_price: i.s.precio, currency_id: "CLP" }));
 
   const host = req.headers["x-forwarded-host"] || req.headers.host;

@@ -35,7 +35,7 @@ if (INSTAGRAM && ig) { ig.href = "https://www.instagram.com/" + INSTAGRAM + "/";
     const day = get("weekday").toLowerCase();
     const mins = parseInt(get("hour"), 10) * 60 + parseInt(get("minute"), 10);
     const sunday = day.startsWith("dom");
-    const open = !sunday && ((mins >= 540 && mins < 840) || (mins >= 900 && mins < 1140)); // 9-14 y 15-19 (Las Tacas hasta las 19)
+    const open = sunday ? (mins >= 900 && mins < 1140) : ((mins >= 540 && mins < 840) || (mins >= 900 && mins < 1140)); // 9-14 y 15-19; domingo solo Las Tacas 15-19
     el.textContent = open ? "Abierto ahora" : sunday ? "Hoy domingo, cerrado. Escríbenos y coordinamos." : "Fuera de horario. Escríbenos y te respondemos apenas podamos.";
     el.classList.toggle("open", open);
     el.hidden = false;
