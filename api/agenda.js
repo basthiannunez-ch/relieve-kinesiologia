@@ -26,6 +26,10 @@ export default async function handler(req, res) {
       const nombre = limpiar(b.nombre, 60), telefono = limpiar(b.telefono, 30), nota = limpiar(b.nota, 400);
       if (nombre.length < 2) return json(res, 400, { error: "Escribe tu nombre." });
       if (telefono.replace(/\D/g, "").length < 8) return json(res, 400, { error: "Escribe un teléfono o WhatsApp válido." });
+      const sede = String(b.sede || "");
+      if (!globalThis.SEDES[sede]) return json(res, 400, { error: "Elige tu sede." });
+      const fuera = items.filter((i) => !globalThis.sedePermite(sede, i.id)).map((i) => byId[i.id].nombre);
+      if (fuera.length) return json(res, 400, { error: "En " + globalThis.SEDES[sede].nombre + " no hacemos: " + fuera.join(", ") + ". Elige la otra sede." });
       const fecha = String(b.fecha || ""), hora = parseInt(b.hora, 10);
       if (!fechaValida(fecha) || !(hora >= HORA_MIN && hora <= HORA_MAX)) return json(res, 400, { error: "Elige un día y una hora." });
 
@@ -34,13 +38,15 @@ export default async function handler(req, res) {
 
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
       const data = {
-        id, fecha, hora, bloques, minutos, nombre, telefono, nota,
+        id, fecha, hora, bloques, minutos, sede, nombre, telefono, nota,
         items: items.map((i) => ({ id: i.id, qty: i.qty, nombre: byId[i.id].nombre, min: byId[i.id].min, precio: byId[i.id].precio })),
         total: items.reduce((t, i) => t + byId[i.id].precio * i.qty, 0),
         creada: new Date().toISOString(),
       };
       await put(`agenda/${fecha.slice(0, 7)}/r-p-${fecha.slice(8)}-${hora}-${bloques}-${id}.json`, JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });
-      return json(res, 201, { ok: true, id, fecha, hora, bloques, desde: pad(hora) + ":00", hasta: pad(hora + bloques) + ":00" });
+      // Datos para transferir: se guardan en la variable TRANSFERENCIA de Vercel (no en el código, que es público).
+      const transferencia = String(process.env.TRANSFERENCIA || "").replace(/\\n/g, "\n").trim().slice(0, 600);
+      return json(res, 201, { ok: true, id, fecha, hora, bloques, sede, desde: pad(hora) + ":00", hasta: pad(hora + bloques) + ":00", transferencia });
     }
     res.setHeader("Allow", "GET, POST");
     return json(res, 405, { error: "Método no permitido" });

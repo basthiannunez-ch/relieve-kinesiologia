@@ -35,7 +35,7 @@ export default async function handler(req, res) {
   const unidades = items.reduce((t, i) => t + i.qty, 0);
   const detalle = items.map((i) => i.qty + " x " + i.s.nombre).join(", ").slice(0, 240);
   const mpItems = body.modo === "abono"
-    ? [{ title: "Abono de reserva relieve", description: detalle, quantity: unidades, unit_price: ABONO, currency_id: "CLP" }]
+    ? [{ title: "Abono de reserva Relieve", description: detalle, quantity: unidades, unit_price: ABONO, currency_id: "CLP" }]
     : items.map((i) => ({ id: i.s.id, title: i.s.nombre, description: i.s.detalle, quantity: i.qty, unit_price: i.s.precio, currency_id: "CLP" }));
 
   const host = req.headers["x-forwarded-host"] || req.headers.host;

@@ -1,7 +1,7 @@
-// relieve · Centro kinesiológico
+// Relieve · Centro kinesiológico
 // Cuando Javiera confirme sus datos, basta con cambiar estas dos líneas.
 const WHATSAPP = "56995729398";   // ej. "56912345678" (sin + ni espacios)
-const INSTAGRAM = "kinejavimiranda";  // ej. "kinejavimiranda" (sin @)
+const INSTAGRAM = "kinesiologia.relieve";  // ej. "kinesiologia.relieve" (sin @)
 
 document.documentElement.classList.add("js");
 

@@ -627,3 +627,19 @@ nav.pillars a:hover::after { color: inherit; }
 .book-form input, .book-form textarea { font: inherit; font-weight: 400; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; width: 100%; }
 .book-form textarea { resize: vertical; }
 .book-form .btn[disabled] { opacity: .6; cursor: wait; }
+
+/* Duración y sede en cada servicio · sedes al agendar · datos de transferencia (dic 2026) */
+.faq details ul { margin: -8px 0 0; padding: 0 0 20px 1.2em; color: var(--ink-soft); max-width: 60ch; display: grid; gap: 6px; }
+.xp-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 0; font-size: 0.98rem; color: var(--title); }
+.xp-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.xp-meta svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.xp-meta .xp-sede { color: var(--ink-soft); }
+.sede-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sede-pick button { font: inherit; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--accent); background: var(--surface); color: var(--title); cursor: pointer; display: grid; gap: 2px; }
+.sede-pick button b { font-weight: 600; color: inherit; }
+.sede-pick button small { color: var(--ink-soft); font-size: 0.88rem; }
+.sede-pick button.sel { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+.sede-pick button.sel small { color: inherit; opacity: .85; }
+.sede-pick button:disabled { opacity: .5; cursor: not-allowed; border-style: dashed; }
+.transfer-box { padding: 14px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 6px; }
+.transfer-box pre { margin: 0; font: inherit; white-space: pre-wrap; color: var(--ink); }

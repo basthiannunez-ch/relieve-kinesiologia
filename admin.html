@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Panel privado · relieve</title>
+<title>Panel privado · Relieve</title>
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400&family=Jost:wght@400;500&display=swap">
 <style>
@@ -75,7 +75,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Panel de relieve</h1>
+    <h1>Panel de Relieve</h1>
     <p class="hint">Panel privado. Aquí aceptas reservas, marcas tus horas disponibles y apruebas testimonios. <a href="/">Volver a la página</a></p>
   </header>
 
@@ -100,6 +100,7 @@
         <form class="nueva" id="nueva-form">
           <label>Nombre del cliente<input name="nombre" required maxlength="60" autocomplete="off"></label>
           <label>Teléfono (opcional)<input name="telefono" type="tel" maxlength="30" autocomplete="off"></label>
+          <label>Sede<select name="sede" required><option value="la-herradura">Sede La Herradura</option><option value="las-tacas">Sede Las Tacas</option></select></label>
           <div class="nueva-items" id="nueva-items"></div>
           <button type="button" class="ghost" id="nueva-mas">+ Otro servicio</button>
           <div class="row">
@@ -263,15 +264,16 @@
     const when = document.createElement("div"); when.className = "when"; when.textContent = fechaLarga(r.fecha) + " · " + rango(r.hora, r.bloques);
     const m = document.createElement("div"); m.className = "meta";
     const b = document.createElement("b"); b.textContent = r.nombre || "(sin nombre)";
-    m.append(b, document.createTextNode(" · " + (r.telefono || "") + (r.bloques > 1 ? " · " + r.bloques + " horas" : " · 1 hora")));
+    const sedeNom = r.sede && window.SEDES && window.SEDES[r.sede] ? window.SEDES[r.sede].nombre : "";
+    m.append(b, document.createTextNode(" · " + (r.telefono || "") + (r.bloques > 1 ? " · " + r.bloques + " horas" : " · 1 hora") + (sedeNom ? " · " + sedeNom : "")));
     const p = document.createElement("p");
-    p.textContent = (r.items || []).map((i) => i.qty + " x " + i.nombre).join("\n") + (r.total ? "\nTotal: " + clp(r.total) : "") + (r.minutos ? " · " + r.minutos + " min con margen" : "");
+    p.textContent = (r.items || []).map((i) => i.qty + " x " + i.nombre).join("\n") + (r.total ? "\nTotal: " + clp(r.total) : "") + (r.minutos ? " · " + r.minutos + " min" : "");
     el.append(tag, when, m, p);
     if (r.nota) { const n = document.createElement("p"); n.className = "meta"; n.textContent = "Nota: " + r.nota; el.append(n); }
     const row = document.createElement("div"); row.className = "row";
     const texto = r.estado === "aceptada"
-      ? "Hola " + r.nombre + ", te escribimos de relieve 🌿 Tu hora quedó confirmada para el " + fechaLarga(r.fecha) + " de " + rango(r.hora, r.bloques) + ". ¡Te esperamos en Pasaje Bucanero casa #13, Coquimbo!"
-      : "Hola " + r.nombre + ", te escribimos de relieve 🌿 sobre tu reserva del " + fechaLarga(r.fecha) + " de " + rango(r.hora, r.bloques) + ".";
+      ? "Hola " + r.nombre + ", te escribimos de Relieve 🌿 Tu hora quedó confirmada para el " + fechaLarga(r.fecha) + " de " + rango(r.hora, r.bloques) + (sedeNom ? " en " + sedeNom.replace("Sede ", "nuestra sede ") : "") + ". ¡Te esperamos!"
+      : "Hola " + r.nombre + ", te escribimos de Relieve 🌿 sobre tu reserva del " + fechaLarga(r.fecha) + " de " + rango(r.hora, r.bloques) + ".";
     const aw = document.createElement("a"); aw.href = "https://wa.me/" + wa(r.telefono) + "?text=" + encodeURIComponent(texto); aw.target = "_blank"; aw.rel = "noopener";
     aw.textContent = r.estado === "aceptada" ? "Enviar confirmación por WhatsApp" : "Escribirle por WhatsApp";
     if (r.estado !== "aceptada") {
@@ -392,7 +394,7 @@
     }
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
     else { const o = [...sel.options].find((x) => abiertas.has(Number(x.value))); if (o) sel.value = o.value; }
-    $("nueva-info").textContent = "Usa " + (n === 1 ? "1 hora" : n + " horas seguidas") + " (cada sesión + 10 min de margen). Solo aparecen las horas que no están ocupadas.";
+    $("nueva-info").textContent = "Usa " + (n === 1 ? "1 hora" : n + " horas seguidas") + " (las sesiones + 10 min de margen entre una y otra). Solo aparecen las horas que no están ocupadas.";
   }
   $("nueva-mas").onclick = () => { filaServicio(); horasNueva(); };
   NF.fecha.onchange = horasNueva;
@@ -400,7 +402,7 @@
     e.preventDefault();
     const btn = NF.querySelector("button[type=submit]"); btn.disabled = true; $("nueva-msg").textContent = "Guardando…";
     try {
-      await agApi("POST", { accion: "crear", nombre: NF.nombre.value, telefono: NF.telefono.value, nota: NF.nota.value, fecha: NF.fecha.value, hora: Number(NF.hora.value), items: itemsNueva() });
+      await agApi("POST", { accion: "crear", nombre: NF.nombre.value, telefono: NF.telefono.value, sede: NF.sede.value, nota: NF.nota.value, fecha: NF.fecha.value, hora: Number(NF.hora.value), items: itemsNueva() });
       const f = NF.fecha.value; NF.reset(); $("nueva-items").replaceChildren(); filaServicio(); NF.fecha.value = f;
       await cargarAgenda(); horasNueva();
       $("nueva-msg").textContent = "Listo, reserva guardada y esas horas quedaron bloqueadas en la página.";

@@ -116,12 +116,12 @@
     });
     const tot = el("div", "cart-total"); tot.append(el("span", null, "Total"), el("b", null, clp(total())));
     const { bloques } = calcularBloques(cart);
-    const note = el("p", "cart-note", "Tu pedido usa " + (bloques === 1 ? "1 hora" : bloques + " horas") + " de agenda (incluye 10 min de preparación por sesión). Elige día y hora y te la confirmamos por WhatsApp.");
+    const note = el("p", "cart-note", "Tu pedido usa " + (bloques === 1 ? "1 hora" : bloques + " horas") + " de agenda (incluye 10 min de preparación entre sesiones). Elige día y hora y te la confirmamos por WhatsApp.");
     const bAgenda = el("button", "btn btn-main cart-send", "Elegir día y hora"); bAgenda.type = "button";
     bAgenda.onclick = () => { C.close(); abrirAgenda(); };
     const send = el("a", "btn btn-ghost cart-send", "Prefiero coordinar por WhatsApp");
     const lines = cart.map((i) => "• " + i.qty + " x " + byId[i.id].nombre + " (" + clp(byId[i.id].precio * i.qty) + ")");
-    send.href = "https://wa.me/" + WA + "?text=" + encodeURIComponent("Hola relieve, quiero agendar estos servicios 🌿\n" + lines.join("\n") + "\nTotal: " + clp(total()) + "\n¿Qué horarios tienen disponibles?");
+    send.href = "https://wa.me/" + WA + "?text=" + encodeURIComponent("Hola Relieve, quiero agendar estos servicios 🌿\n" + lines.join("\n") + "\nTotal: " + clp(total()) + "\n¿Qué horarios tienen disponibles?");
     send.target = "_blank"; send.rel = "noopener";
     if (pagoActivo) {
       const unidades = cart.reduce((t, i) => t + i.qty, 0);
@@ -158,6 +158,11 @@
   const dow = (f) => new Date(f + "T12:00:00Z").getUTCDay();
   const fechaLarga = (f) => { const [y, m, d] = f.split("-").map(Number); return DIAS[dow(f)] + " " + d + " de " + MESES[m - 1] + " de " + y; };
   let AG = null, mes = null, dia = null, hora = null;
+  const SEDES = window.SEDES || {};
+  const SKEY = "relieve-sede";
+  let sede = null; try { sede = localStorage.getItem(SKEY); } catch (e) {}
+  if (!SEDES[sede]) sede = null;
+  const noPermitidos = (k) => cart.filter((i) => !sedePermite(k, i.id)).map((i) => byId[i.id].nombre);
   const inicios = (f, n) => { const l = (AG.libres[f] || []); return l.filter((h) => { for (let k = 0; k < n; k++) if (!l.includes(h + k)) return false; return true; }); };
 
   async function abrirAgenda() {
@@ -172,7 +177,7 @@
       mes = (primero || new Date().toISOString()).slice(0, 7);
       pintarAgenda();
     } catch (e) {
-      rBody.replaceChildren(el("p", "search-hint", "No pudimos cargar la agenda. Escríbenos por WhatsApp y te ayudamos a elegir tu hora."), waLink("Hola relieve, quiero agendar una hora 🌿"));
+      rBody.replaceChildren(el("p", "search-hint", "No pudimos cargar la agenda. Escríbenos por WhatsApp y te ayudamos a elegir tu hora."), waLink("Hola Relieve, quiero agendar una hora 🌿"));
     }
   }
   function waLink(texto, label) { const a = el("a", "btn btn-main cart-send", label || "Escribir por WhatsApp"); a.href = "https://wa.me/" + WA + "?text=" + encodeURIComponent(texto); a.target = "_blank"; a.rel = "noopener"; return a; }
@@ -181,6 +186,24 @@
     const n = calcularBloques(cart).bloques;
     rBody.replaceChildren();
     if (!cart.length) { rBody.append(el("p", "search-hint", "Primero agrega servicios al carrito.")); return; }
+    // Sede: primero se elige dónde atenderse (algunos servicios no se hacen en todas las sedes).
+    const libresSede = Object.keys(SEDES).filter((k) => !noPermitidos(k).length);
+    if (sede && !libresSede.includes(sede)) sede = null;
+    if (!sede && libresSede.length === 1) sede = libresSede[0];
+    rBody.append(el("p", "pay-title", "1. Elige tu sede"));
+    const pick = el("div", "sede-pick");
+    Object.entries(SEDES).forEach(([k, v]) => {
+      const no = noPermitidos(k);
+      const b = el("button", k === sede ? "sel" : ""); b.type = "button";
+      b.append(el("b", null, v.nombre), el("small", null, no.length ? "No disponible para: " + no.join(", ").toLowerCase() : "Coquimbo"));
+      b.disabled = no.length > 0; b.setAttribute("aria-pressed", String(k === sede));
+      b.onclick = () => { sede = k; try { localStorage.setItem(SKEY, k); } catch (e) {} pintarAgenda(); };
+      pick.append(b);
+    });
+    rBody.append(pick);
+    if (!libresSede.length) { rBody.append(el("p", "search-hint", "Tu carrito tiene servicios que se hacen en sedes distintas. Agéndalos por separado o escríbenos por WhatsApp."), waLink("Hola Relieve, quiero agendar varios servicios 🌿")); return; }
+    if (!sede) return;
+    rBody.append(el("p", "pay-title", "2. Elige día y hora"));
     rBody.append(el("p", "cart-note", "Tu reserva usa " + (n === 1 ? "1 hora" : n + " horas seguidas") + ". Los días marcados tienen horas libres."));
     const [y, m] = mes.split("-").map(Number);
     const nav = el("div", "cal-nav");
@@ -221,16 +244,16 @@
     const form = el("form", "book-form");
     const campo = (lab, attrs) => { const l = el("label", null, lab); const i = el(attrs.tag || "input"); Object.assign(i, attrs); delete i.tag; l.append(i); return [l, i]; };
     const [lN, iN] = campo("Tu nombre", { name: "nombre", required: true, autocomplete: "name", maxLength: 60 });
-    const [lT, iT] = campo("Tu WhatsApp", { name: "telefono", type: "tel", required: true, autocomplete: "tel", placeholder: "+56 9 …", maxLength: 30 });
+    const [lT, iT] = campo("Tu teléfono (WhatsApp)", { name: "telefono", type: "tel", required: true, autocomplete: "tel", placeholder: "+56 9 …", maxLength: 30 });
     const [lO, iO] = campo("Algo que debamos saber (opcional)", { tag: "textarea", name: "nota", rows: 2, maxLength: 400 });
     const trampa = el("input"); trampa.name = "sitio"; trampa.tabIndex = -1; trampa.autocomplete = "off"; trampa.className = "t-trap"; trampa.setAttribute("aria-hidden", "true");
     const msg = el("p", "pay-msg"); msg.setAttribute("role", "status");
     const go = el("button", "btn btn-main cart-send", "Agendar · " + pad(hora) + ":00"); go.type = "submit";
-    form.append(lN, lT, lO, trampa, el("p", "cart-note", "Al agendar, esa hora queda reservada para ti. Si avisas con 24 horas de anticipación puedes reagendar o recuperar tu pago."), go, msg);
+    form.append(lN, lT, lO, trampa, el("p", "cart-note", SEDES[sede].nombre + ". Te escribiremos a este teléfono para confirmar tu hora. Si avisas con 24 horas de anticipación puedes reagendar o recuperar tu pago."), go, msg);
     form.onsubmit = async (e) => {
       e.preventDefault(); go.disabled = true; msg.textContent = "Enviando…";
       try {
-        const r = await fetch("/api/agenda", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: cart, fecha: dia, hora, nombre: iN.value, telefono: iT.value, nota: iO.value, sitio: trampa.value }) });
+        const r = await fetch("/api/agenda", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: cart, sede, fecha: dia, hora, nombre: iN.value, telefono: iT.value, nota: iO.value, sitio: trampa.value }) });
         const out = await r.json().catch(() => ({}));
         if (!r.ok) {
           msg.textContent = out.error || "No pudimos guardar tu reserva.";
@@ -246,12 +269,18 @@
 
   function listo(out, nombre) {
     const lines = cart.map((i) => "• " + i.qty + " x " + byId[i.id].nombre);
-    const cuando = fechaLarga(out.fecha) + " de " + out.desde + " a " + out.hasta;
+    const cuando = fechaLarga(out.fecha) + " de " + out.desde + " a " + out.hasta + " en " + (SEDES[out.sede] || SEDES[sede] || { nombre: "" }).nombre.replace("Sede ", "sede ");
     rBody.replaceChildren(
       el("p", "pay-title", "¡Listo, " + nombre.split(" ")[0] + "! Tu hora quedó agendada."),
       el("p", "cart-note", cuando + ". Esa hora ya es tuya; te escribiremos por WhatsApp con la confirmación.")
     );
-    const waTxt = "Hola relieve, acabo de agendar una hora para el " + cuando + " 🌿\n" + lines.join("\n") + "\nTotal: " + clp(total()) + "\n¿Cómo hago el pago?";
+    const waTxt = "Hola Relieve, acabo de agendar una hora para el " + cuando + " 🌿\n" + lines.join("\n") + "\nTotal: " + clp(total()) + (out.transferencia ? "\nTe envío el comprobante de transferencia." : "\n¿Cómo hago el pago?");
+    const transfer = () => {
+      if (!out.transferencia) return null;
+      const box = el("div", "transfer-box");
+      box.append(el("p", "pay-title", "Paga por transferencia · " + clp(total())), el("pre", null, out.transferencia), el("p", "cart-note", "Envíanos el comprobante por WhatsApp y confirmamos tu hora."));
+      return box;
+    };
     if (pagoActivo) {
       const b = el("button", "btn btn-main cart-send", "Pagar total · " + clp(total())); b.type = "button";
       const msg = el("p", "pay-msg"); msg.setAttribute("role", "status");
@@ -264,10 +293,14 @@
           location.href = o.url;
         } catch (e) { msg.textContent = e.message; b.disabled = false; }
       };
-      rBody.append(el("p", "cart-note", "Paga ahora el total en línea con Mercado Pago y tu hora queda lista."), b, msg, waLink(waTxt, "Prefiero pagar por WhatsApp"));
+      rBody.append(el("p", "cart-note", "Paga ahora el total en línea con Mercado Pago y tu hora queda lista."), b, msg);
+      const tb = transfer(); if (tb) rBody.append(tb);
+      rBody.append(waLink(waTxt, tb ? "Enviar comprobante por WhatsApp" : "Prefiero pagar por WhatsApp"));
       rBody.lastChild.className = "btn btn-ghost cart-send";
     } else {
-      rBody.append(el("p", "cart-note", "Te enviaremos los datos para pagar por WhatsApp."), waLink(waTxt, "Avisar por WhatsApp"));
+      const tb = transfer();
+      if (tb) rBody.append(tb, waLink(waTxt, "Enviar comprobante por WhatsApp"));
+      else rBody.append(el("p", "cart-note", "Te enviaremos los datos para pagar por WhatsApp."), waLink(waTxt, "Avisar por WhatsApp"));
     }
   }
 
@@ -297,6 +330,12 @@
     if (txt) setTimeout(() => { t.replaceChildren(el("span", null, txt)); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 7000); }, 400);
     history.replaceState(null, "", location.pathname + location.hash);
   }
+
+  // Para los botones de cada tarjeta de servicio (servicios.js)
+  window.RelieveTienda = {
+    agregar: (id) => { if (byId[id]) add(id); },
+    agendar: (id) => { if (!byId[id]) return; if (!cart.some((i) => i.id === id)) { cart.push({ id, qty: 1 }); save(); renderCart(); } abrirAgenda(); },
+  };
 
   renderCart();
 })();

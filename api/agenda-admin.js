@@ -47,9 +47,10 @@ export default async function handler(req, res) {
         if (hora + bloques - 1 > HORA_MAX) return json(res, 400, { error: "Esa reserva termina después de las " + (HORA_MAX + 1) + ":00. Elige una hora más temprana." });
         const occ = horasOcupadas((await leerAgenda()).reservas)[fecha];
         for (let k = 0; k < bloques; k++) if (occ && occ.has(hora + k)) return json(res, 409, { error: "Ya hay una reserva a las " + (hora + k) + ":00 ese día." });
+        const sede = globalThis.SEDES[b.sede] ? String(b.sede) : "";
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
         const ahoraIso = new Date().toISOString();
-        const data = { id, fecha, hora, bloques, minutos, nombre, telefono, nota, origen: "panel",
+        const data = { id, fecha, hora, bloques, minutos, sede, nombre, telefono, nota, origen: "panel",
           items: items.map((i) => ({ id: i.id, qty: i.qty, nombre: byId[i.id].nombre, min: byId[i.id].min, precio: byId[i.id].precio })),
           total: items.reduce((t, i) => t + byId[i.id].precio * i.qty, 0), creada: ahoraIso, aceptada: ahoraIso };
         await put(`agenda/${fecha.slice(0, 7)}/r-a-${fecha.slice(8)}-${hora}-${bloques}-${id}.json`, JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });
