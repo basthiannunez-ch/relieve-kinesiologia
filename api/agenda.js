@@ -2,16 +2,17 @@
 import { put } from "@vercel/blob";
 import "../catalogo.js";
 import { json, leerCuerpo, limpiar } from "./_lib.js";
-import { leerAgenda, horasLibres, cabe, fechaValida, pad, FIN, HORA_MIN, HORA_MAX } from "./_agenda.js";
+import { leerAgenda, horasLibres, cabe, fechaValida, pad, archivoReserva, SEDES, FIN, HORA_MIN, HORA_MAX } from "./_agenda.js";
 
 export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
-      const libres = horasLibres(await leerAgenda());
+      const ag = await leerAgenda();
+      const porSede = Object.fromEntries(SEDES.map((s) => [s, horasLibres(ag, s)]));
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=0, s-maxage=20, stale-while-revalidate=40");
       res.statusCode = 200;
-      return res.end(JSON.stringify({ libres, fin: FIN }));
+      return res.end(JSON.stringify({ porSede, libres: porSede["la-herradura"], fin: FIN }));
     }
     if (req.method === "POST") {
       const b = await leerCuerpo(req);
@@ -33,7 +34,7 @@ export default async function handler(req, res) {
       const fecha = String(b.fecha || ""), hora = parseInt(b.hora, 10);
       if (!fechaValida(fecha) || !(hora >= HORA_MIN && hora <= HORA_MAX)) return json(res, 400, { error: "Elige un día y una hora." });
 
-      const libres = horasLibres(await leerAgenda());
+      const libres = horasLibres(await leerAgenda(), sede);
       if (!libres[fecha] || !cabe(libres[fecha], hora, bloques)) return json(res, 409, { error: "Esa hora se acaba de ocupar. Elige otra, por favor." });
 
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -43,7 +44,7 @@ export default async function handler(req, res) {
         total: items.reduce((t, i) => t + byId[i.id].precio * i.qty, 0),
         creada: new Date().toISOString(),
       };
-      await put(`agenda/${fecha.slice(0, 7)}/r-p-${fecha.slice(8)}-${hora}-${bloques}-${id}.json`, JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });
+      await put(archivoReserva("p", sede, fecha, hora, bloques, id), JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });
       // Datos para transferir: se guardan en la variable TRANSFERENCIA de Vercel (no en el código, que es público).
       const transferencia = String(process.env.TRANSFERENCIA || "").replace(/\\n/g, "\n").trim().slice(0, 600);
       return json(res, 201, { ok: true, id, fecha, hora, bloques, sede, desde: pad(hora) + ":00", hasta: pad(hora + bloques) + ":00", transferencia });

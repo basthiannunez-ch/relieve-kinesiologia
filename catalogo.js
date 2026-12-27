@@ -30,10 +30,10 @@ globalThis.CATALOGO = [
   { id: "puncion", nombre: "Punción seca", detalle: "30 min", precio: 25000, min: 30, cat: "bienestar", claves: "aguja puntos gatillo dolor muscular" },
   { id: "presoterapia", nombre: "Presoterapia", detalle: "30 min", precio: 25000, min: 30, cat: "bienestar", claves: "piernas circulacion botas retencion" },
 ];
-// Sedes. Las dos comparten la misma agenda (una sola profesional): la clienta elige dónde atenderse al reservar.
+// Sedes: la clienta elige dónde atenderse al reservar. Cada sede tiene su horario (api/_agenda.js, HORAS_BASE).
 globalThis.SEDES = {
-  "la-herradura": { nombre: "Sede La Herradura" },
-  "las-tacas": { nombre: "Sede Las Tacas" },
+  "la-herradura": { nombre: "Sede La Herradura", direccion: "Pasaje Bucanero casa #13, La Herradura, Coquimbo", horario: "Lun a sáb · 9 a 14 y 15 a 18 h" },
+  "las-tacas": { nombre: "Sede Las Tacas", direccion: "Las Tacas, Sector Norte, Coquimbo", horario: "Lun a sáb · 15 a 19 h" },
 };
 globalThis.sedePermite = function (sede, id) {
   const s = (globalThis.CATALOGO || []).find((x) => x.id === id);

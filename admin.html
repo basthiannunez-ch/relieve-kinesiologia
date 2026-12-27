@@ -69,6 +69,9 @@
   .nueva-item { display: grid; grid-template-columns: 1fr 72px auto; gap: 8px; align-items: center; }
   .nueva-item button { padding: 8px 12px; }
   #nueva-mas { justify-self: start; }
+  .sede-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sede-tabs button { background: none; border: 1px solid var(--line); color: var(--ink); }
+  .sede-tabs button[aria-pressed="true"] { background: var(--arena); border-color: var(--arena); color: var(--ink); }
   .daybox { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
 </style>
 </head>
@@ -127,7 +130,9 @@
 
   <section id="horario" hidden>
     <div class="sec">
-      <p class="hint">Cada cuadro es un bloque de 1 hora. De lunes a sábado vienen abiertas las horas de atención (9 a 14 y 15 a 18). Toca un día, abre o cierra sus horas y guarda. Los clientes solo pueden reservar con 24 horas de anticipación.</p>
+      <div class="sede-tabs" id="sede-tabs" role="group" aria-label="Sede"><button type="button" data-sede="la-herradura" aria-pressed="true">Sede La Herradura</button><button type="button" data-sede="las-tacas" aria-pressed="false">Sede Las Tacas</button></div>
+      <p class="hint">Elige la sede arriba. Cada cuadro es un bloque de 1 hora. De lunes a sábado vienen abiertas las horas normales de cada sede (La Herradura 9 a 14 y 15 a 18; Las Tacas 15 a 19). Toca un día, abre o cierra sus horas y guarda. Los clientes solo pueden reservar con 24 horas de anticipación.</p>
+      <p class="hint" id="sede-modo"></p>
       <div class="cal-nav"><button type="button" class="ghost" id="cal-prev" aria-label="Mes anterior">‹</button><b id="cal-mes"></b><button type="button" class="ghost" id="cal-next" aria-label="Mes siguiente">›</button></div>
       <div class="cal" id="cal"></div>
       <div class="legend"><span><i style="background:var(--verde)"></i>Abierta</span><span><i style="border:1px dashed var(--soft)"></i>Cerrada</span><span><i style="background:#EFE6D6;border:1px solid var(--arena)"></i>Reservada</span></div>
@@ -227,7 +232,12 @@
   document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => mostrar(b.dataset.tab)));
 
   // ---------- Agenda ----------
-  let AG = null, MES = null, DIA = null, SEL = null;
+  let AG = null, MES = null, DIA = null, SEL = null, SEDE = "la-herradura";
+  const horasSede = () => (AG.horas[SEDE] || {});
+  document.querySelectorAll("#sede-tabs button").forEach((b) => (b.onclick = () => {
+    SEDE = b.dataset.sede; document.querySelectorAll("#sede-tabs button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    pintarCal(); if (DIA) abrirDia(DIA);
+  }));
   const pad = (n) => String(n).padStart(2, "0");
   const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -249,12 +259,17 @@
     if (!MES) MES = AG.hoy.slice(0, 7);
     NF.fecha.min = AG.hoy; NF.fecha.max = AG.fin; if (!NF.fecha.value) NF.fecha.value = AG.hoy;
     horasNueva();
+    $("sede-modo").textContent = AG.compartida
+      ? "Por ahora atiendes sola: una hora reservada en una sede queda ocupada también en la otra."
+      : "Cada sede tiene su propia agenda: una reserva en una sede no ocupa la otra.";
     pintarReservas(); pintarCal(); if (DIA) abrirDia(DIA);
   }
 
-  function ocupadas(fecha) {
+  // Reservas que ocupan horas en una sede: todas mientras la agenda es compartida, o solo las de esa sede.
+  const cuentan = (r, sede) => AG.compartida || (r.sede || "la-herradura") === sede;
+  function ocupadas(fecha, sede = SEDE) {
     const s = new Map();
-    AG.reservas.filter((r) => r.fecha === fecha).forEach((r) => { for (let k = 0; k < r.bloques; k++) s.set(r.hora + k, r); });
+    AG.reservas.filter((r) => r.fecha === fecha && cuentan(r, sede)).forEach((r) => { for (let k = 0; k < r.bloques; k++) s.set(r.hora + k, r); });
     return s;
   }
 
@@ -324,9 +339,9 @@
     for (let d = 1; d <= nDias; d++) {
       const f = MES + "-" + pad(d);
       const b = document.createElement("button"); b.type = "button"; b.className = "day";
-      const horas = AG.horas[f];
+      const horas = horasSede()[f];
       if (!horas) { b.disabled = true; b.textContent = d; C.append(b); continue; }
-      const nRes = new Set(AG.reservas.filter((r) => r.fecha === f).map((r) => r.id)).size;
+      const nRes = new Set(AG.reservas.filter((r) => r.fecha === f && cuentan(r, SEDE)).map((r) => r.id)).size;
       const sm = document.createElement("small");
       sm.textContent = nRes ? nRes + (nRes > 1 ? " reservas" : " reserva") : horas.length ? horas.length + " h" : "cerrado";
       if (!horas.length) b.classList.add("cerrado");
@@ -340,8 +355,8 @@
   }
 
   function abrirDia(f) {
-    DIA = f; SEL = new Set(AG.horas[f] || []);
-    $("daybox").hidden = false; $("day-title").textContent = fechaLarga(f); $("day-msg").textContent = "";
+    DIA = f; SEL = new Set(horasSede()[f] || []);
+    $("daybox").hidden = false; $("day-title").textContent = fechaLarga(f) + " · " + (window.SEDES[SEDE] || {}).nombre; $("day-msg").textContent = "";
     pintarHoras(); pintarCal();
   }
   function pintarHoras() {
@@ -350,7 +365,7 @@
     for (let h = AG.min; h <= AG.max; h++) {
       const b = document.createElement("button"); b.type = "button";
       const r = occ.get(h);
-      if (r) { b.className = "busy"; b.textContent = rango(h, 1) + " · " + (r.estado === "aceptada" ? "reservada" : "por confirmar"); b.title = r.nombre || ""; b.onclick = () => mostrar("reservas"); }
+      if (r) { b.className = "busy"; b.textContent = rango(h, 1) + " · " + (r.estado === "aceptada" ? "reservada" : "por confirmar") + ((r.sede || "la-herradura") !== SEDE ? " (otra sede)" : ""); b.title = r.nombre || ""; b.onclick = () => mostrar("reservas"); }
       else {
         b.className = SEL.has(h) ? "on" : ""; b.textContent = rango(h, 1);
         b.setAttribute("aria-pressed", String(SEL.has(h)));
@@ -359,11 +374,11 @@
       H.append(b);
     }
   }
-  $("day-base").onclick = () => { SEL = new Set(dow(DIA) === 0 ? [] : AG.base); $("day-msg").textContent = "Cambios sin guardar."; pintarHoras(); };
+  $("day-base").onclick = () => { SEL = new Set(dow(DIA) === 0 ? [] : (AG.base[SEDE] || [])); $("day-msg").textContent = "Cambios sin guardar."; pintarHoras(); };
   $("day-close").onclick = () => { SEL = new Set(); $("day-msg").textContent = "Cambios sin guardar."; pintarHoras(); };
   $("day-save").onclick = async () => {
     const b = $("day-save"); b.disabled = true; $("day-msg").textContent = "Guardando…";
-    try { const out = await agApi("POST", { accion: "dia", fecha: DIA, horas: [...SEL] }); AG.horas[DIA] = out.horas; $("day-msg").textContent = "Listo, guardado."; pintarCal(); }
+    try { const out = await agApi("POST", { accion: "dia", sede: SEDE, fecha: DIA, horas: [...SEL] }); (AG.horas[SEDE] ||= {})[DIA] = out.horas; $("day-msg").textContent = "Listo, guardado."; pintarCal(); }
     catch (e) { $("day-msg").textContent = "No se pudo guardar: " + e.message; }
     b.disabled = false;
   };
@@ -386,7 +401,8 @@
     if (!AG) return;
     const n = calcularBloques(itemsNueva()).bloques;
     const f = NF.fecha.value; const sel = NF.hora; const prev = sel.value; sel.replaceChildren();
-    const occ = f ? ocupadas(f) : new Map(); const abiertas = new Set((AG.horas[f] || []));
+    const sedeN = NF.sede.value;
+    const occ = f ? ocupadas(f, sedeN) : new Map(); const abiertas = new Set(((AG.horas[sedeN] || {})[f] || []));
     for (let h = AG.min; h + n - 1 <= AG.max; h++) {
       let libre = true; for (let k = 0; k < n; k++) if (occ.has(h + k)) libre = false;
       if (!libre) continue;
@@ -397,7 +413,7 @@
     $("nueva-info").textContent = "Usa " + (n === 1 ? "1 hora" : n + " horas seguidas") + " (las sesiones + 10 min de margen entre una y otra). Solo aparecen las horas que no están ocupadas.";
   }
   $("nueva-mas").onclick = () => { filaServicio(); horasNueva(); };
-  NF.fecha.onchange = horasNueva;
+  NF.fecha.onchange = horasNueva; NF.sede.onchange = horasNueva;
   NF.onsubmit = async (e) => {
     e.preventDefault();
     const btn = NF.querySelector("button[type=submit]"); btn.disabled = true; $("nueva-msg").textContent = "Guardando…";

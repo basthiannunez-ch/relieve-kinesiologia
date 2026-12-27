@@ -163,7 +163,9 @@
   let sede = null; try { sede = localStorage.getItem(SKEY); } catch (e) {}
   if (!SEDES[sede]) sede = null;
   const noPermitidos = (k) => cart.filter((i) => !sedePermite(k, i.id)).map((i) => byId[i.id].nombre);
-  const inicios = (f, n) => { const l = (AG.libres[f] || []); return l.filter((h) => { for (let k = 0; k < n; k++) if (!l.includes(h + k)) return false; return true; }); };
+  const libresSede = () => (AG.porSede && AG.porSede[sede || "la-herradura"]) || AG.libres || {};
+  const primerMes = (n) => { const p = Object.keys(libresSede()).sort().find((f) => inicios(f, n).length); return (p || new Date().toISOString()).slice(0, 7); };
+  const inicios = (f, n) => { const l = (libresSede()[f] || []); return l.filter((h) => { for (let k = 0; k < n; k++) if (!l.includes(h + k)) return false; return true; }); };
 
   async function abrirAgenda() {
     open(R); dia = null; hora = null;
@@ -173,8 +175,7 @@
       if (!r.ok) throw new Error();
       AG = await r.json();
       const n = calcularBloques(cart).bloques;
-      const primero = Object.keys(AG.libres).sort().find((f) => inicios(f, n).length);
-      mes = (primero || new Date().toISOString()).slice(0, 7);
+      mes = primerMes(n);
       pintarAgenda();
     } catch (e) {
       rBody.replaceChildren(el("p", "search-hint", "No pudimos cargar la agenda. Escríbenos por WhatsApp y te ayudamos a elegir tu hora."), waLink("Hola Relieve, quiero agendar una hora 🌿"));
@@ -187,21 +188,21 @@
     rBody.replaceChildren();
     if (!cart.length) { rBody.append(el("p", "search-hint", "Primero agrega servicios al carrito.")); return; }
     // Sede: primero se elige dónde atenderse (algunos servicios no se hacen en todas las sedes).
-    const libresSede = Object.keys(SEDES).filter((k) => !noPermitidos(k).length);
-    if (sede && !libresSede.includes(sede)) sede = null;
-    if (!sede && libresSede.length === 1) sede = libresSede[0];
+    const sedesOk = Object.keys(SEDES).filter((k) => !noPermitidos(k).length);
+    if (sede && !sedesOk.includes(sede)) sede = null;
+    if (!sede && sedesOk.length === 1) sede = sedesOk[0];
     rBody.append(el("p", "pay-title", "1. Elige tu sede"));
     const pick = el("div", "sede-pick");
     Object.entries(SEDES).forEach(([k, v]) => {
       const no = noPermitidos(k);
       const b = el("button", k === sede ? "sel" : ""); b.type = "button";
-      b.append(el("b", null, v.nombre), el("small", null, no.length ? "No disponible para: " + no.join(", ").toLowerCase() : "Coquimbo"));
+      b.append(el("b", null, v.nombre), el("small", null, no.length ? "No disponible para: " + no.join(", ").toLowerCase() : v.horario || "Coquimbo"));
       b.disabled = no.length > 0; b.setAttribute("aria-pressed", String(k === sede));
-      b.onclick = () => { sede = k; try { localStorage.setItem(SKEY, k); } catch (e) {} pintarAgenda(); };
+      b.onclick = () => { sede = k; dia = null; hora = null; try { localStorage.setItem(SKEY, k); } catch (e) {} mes = primerMes(n); pintarAgenda(); };
       pick.append(b);
     });
     rBody.append(pick);
-    if (!libresSede.length) { rBody.append(el("p", "search-hint", "Tu carrito tiene servicios que se hacen en sedes distintas. Agéndalos por separado o escríbenos por WhatsApp."), waLink("Hola Relieve, quiero agendar varios servicios 🌿")); return; }
+    if (!sedesOk.length) { rBody.append(el("p", "search-hint", "Tu carrito tiene servicios que se hacen en sedes distintas. Agéndalos por separado o escríbenos por WhatsApp."), waLink("Hola Relieve, quiero agendar varios servicios 🌿")); return; }
     if (!sede) return;
     rBody.append(el("p", "pay-title", "2. Elige día y hora"));
     rBody.append(el("p", "cart-note", "Tu reserva usa " + (n === 1 ? "1 hora" : n + " horas seguidas") + ". Los días marcados tienen horas libres."));
@@ -229,7 +230,7 @@
       cal.append(b);
     }
     rBody.append(nav, cal);
-    if (!Object.keys(AG.libres).some((f) => f.startsWith(mes) && inicios(f, n).length)) rBody.append(el("p", "search-hint", "No quedan horas libres este mes. Prueba el mes siguiente."));
+    if (!Object.keys(libresSede()).some((f) => f.startsWith(mes) && inicios(f, n).length)) rBody.append(el("p", "search-hint", "No quedan horas libres este mes. Prueba el mes siguiente."));
     if (!dia) return;
     rBody.append(el("p", "pay-title", fechaLarga(dia)));
     const hs = el("div", "cal-hours");
@@ -249,7 +250,7 @@
     const trampa = el("input"); trampa.name = "sitio"; trampa.tabIndex = -1; trampa.autocomplete = "off"; trampa.className = "t-trap"; trampa.setAttribute("aria-hidden", "true");
     const msg = el("p", "pay-msg"); msg.setAttribute("role", "status");
     const go = el("button", "btn btn-main cart-send", "Agendar · " + pad(hora) + ":00"); go.type = "submit";
-    form.append(lN, lT, lO, trampa, el("p", "cart-note", SEDES[sede].nombre + ". Te escribiremos a este teléfono para confirmar tu hora. Si avisas con 24 horas de anticipación puedes reagendar o recuperar tu pago."), go, msg);
+    form.append(lN, lT, lO, trampa, el("p", "cart-note", SEDES[sede].nombre + (SEDES[sede].direccion ? " · " + SEDES[sede].direccion : "") + ". Te escribiremos a este teléfono para confirmar tu hora. Si avisas con 24 horas de anticipación puedes reagendar o recuperar tu pago."), go, msg);
     form.onsubmit = async (e) => {
       e.preventDefault(); go.disabled = true; msg.textContent = "Enviando…";
       try {
