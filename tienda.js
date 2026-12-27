@@ -116,33 +116,13 @@
     });
     const tot = el("div", "cart-total"); tot.append(el("span", null, "Total"), el("b", null, clp(total())));
     const { bloques } = calcularBloques(cart);
-    const note = el("p", "cart-note", "Tu pedido usa " + (bloques === 1 ? "1 hora" : bloques + " horas") + " de agenda (incluye 10 min de preparación entre sesiones). Elige día y hora y te la confirmamos por WhatsApp.");
+    const note = el("p", "cart-note", "Tu pedido usa " + (bloques === 1 ? "1 hora" : bloques + " horas") + " de agenda (incluye 10 min de preparación entre sesiones). Elige sede, día y hora, y reserva con $10.000; el resto se paga en la consulta.");
     const bAgenda = el("button", "btn btn-main cart-send", "Elegir día y hora"); bAgenda.type = "button";
     bAgenda.onclick = () => { C.close(); abrirAgenda(); };
     const send = el("a", "btn btn-ghost cart-send", "Prefiero coordinar por WhatsApp");
     const lines = cart.map((i) => "• " + i.qty + " x " + byId[i.id].nombre + " (" + clp(byId[i.id].precio * i.qty) + ")");
     send.href = "https://wa.me/" + WA + "?text=" + encodeURIComponent("Hola Relieve, quiero agendar estos servicios 🌿\n" + lines.join("\n") + "\nTotal: " + clp(total()) + "\n¿Qué horarios tienen disponibles?");
     send.target = "_blank"; send.rel = "noopener";
-    if (pagoActivo) {
-      const unidades = cart.reduce((t, i) => t + i.qty, 0);
-      const pay = el("div", "pay-box");
-      pay.append(el("p", "pay-title", "Paga en línea con Mercado Pago"));
-      const bAbono = el("button", "btn btn-main", "Pagar abono · " + clp(10000 * unidades)); bAbono.type = "button";
-      const bTotal = el("button", "btn btn-ghost", "Pagar total · " + clp(total())); bTotal.type = "button";
-      const msg = el("p", "pay-msg"); msg.setAttribute("role", "status");
-      const go = async (modo, b) => {
-        [bAbono, bTotal].forEach((x) => (x.disabled = true)); msg.textContent = "Abriendo Mercado Pago…";
-        try {
-          const r = await fetch("/api/pago", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modo, items: cart }) });
-          const out = await r.json().catch(() => ({}));
-          if (!r.ok || !out.url) throw new Error(out.error || "No pudimos iniciar el pago.");
-          location.href = out.url;
-        } catch (e) { msg.textContent = e.message; [bAbono, bTotal].forEach((x) => (x.disabled = false)); }
-      };
-      bAbono.onclick = () => go("abono", bAbono); bTotal.onclick = () => go("total", bTotal);
-      pay.append(bAbono, bTotal, el("p", "cart-note", "El abono es de $10.000 por cada servicio y reserva tu hora; el resto se paga en la consulta."), msg);
-      foot.append(pay);
-    }
     const clear = el("button", "link-btn", "Vaciar carrito"); clear.type = "button"; clear.onclick = () => { cart = []; save(); renderCart(); };
     foot.prepend(tot, note, bAgenda); foot.append(send, clear);
   }
@@ -250,7 +230,7 @@
     const trampa = el("input"); trampa.name = "sitio"; trampa.tabIndex = -1; trampa.autocomplete = "off"; trampa.className = "t-trap"; trampa.setAttribute("aria-hidden", "true");
     const msg = el("p", "pay-msg"); msg.setAttribute("role", "status");
     const go = el("button", "btn btn-main cart-send", "Agendar · " + pad(hora) + ":00"); go.type = "submit";
-    form.append(lN, lT, lO, trampa, el("p", "cart-note", SEDES[sede].nombre + (SEDES[sede].direccion ? " · " + SEDES[sede].direccion : "") + ". Te escribiremos a este teléfono para confirmar tu hora. Si avisas con 24 horas de anticipación puedes reagendar o recuperar tu pago."), go, msg);
+    form.append(lN, lT, lO, trampa, el("p", "cart-note", SEDES[sede].nombre + (SEDES[sede].direccion ? " · " + SEDES[sede].direccion : "") + ". Reservas con $10.000 y el resto lo pagas en la consulta. Te escribiremos a este teléfono para confirmar. Si avisas con 24 horas de anticipación puedes reagendar o recuperar tu reserva."), go, msg);
     form.onsubmit = async (e) => {
       e.preventDefault(); go.disabled = true; msg.textContent = "Enviando…";
       try {
@@ -277,33 +257,33 @@
     );
     const sd = SEDES[out.sede] || SEDES[sede];
     if (sd && sd.mapa) { const m = el("a", "link", "Cómo llegar a " + sd.nombre.replace("Sede ", "")); m.href = sd.mapa; m.target = "_blank"; m.rel = "noopener"; rBody.append(m); }
-    const waTxt = "Hola Relieve, acabo de agendar una hora para el " + cuando + " 🌿\n" + lines.join("\n") + "\nTotal: " + clp(total()) + (out.transferencia ? "\nTe envío el comprobante de transferencia." : "\n¿Cómo hago el pago?");
+    const waTxt = "Hola Relieve, acabo de agendar una hora para el " + cuando + " 🌿\n" + lines.join("\n") + "\nTotal: " + clp(total()) + (out.transferencia ? "\nTe envío el comprobante de la reserva ($10.000)." : "\n¿Cómo pago la reserva de $10.000?");
     const transfer = () => {
       if (!out.transferencia) return null;
       const box = el("div", "transfer-box");
-      box.append(el("p", "pay-title", "Paga por transferencia · " + clp(total())), el("pre", null, out.transferencia), el("p", "cart-note", "Envíanos el comprobante por WhatsApp y confirmamos tu hora."));
+      box.append(el("p", "pay-title", "Reserva con $10.000 por transferencia"), el("pre", null, out.transferencia), el("p", "cart-note", "Envíanos el comprobante por WhatsApp y confirmamos tu hora. El resto (" + clp(Math.max(0, total() - 10000)) + ") lo pagas en la consulta."));
       return box;
     };
     if (pagoActivo) {
-      const b = el("button", "btn btn-main cart-send", "Pagar total · " + clp(total())); b.type = "button";
+      const b = el("button", "btn btn-main cart-send", "Pagar reserva · " + clp(10000)); b.type = "button";
       const msg = el("p", "pay-msg"); msg.setAttribute("role", "status");
       b.onclick = async () => {
         b.disabled = true; msg.textContent = "Abriendo Mercado Pago…";
         try {
-          const r = await fetch("/api/pago", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modo: "total", items: cart, reserva: out.id }) });
+          const r = await fetch("/api/pago", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modo: "abono", items: cart, reserva: out.id }) });
           const o = await r.json().catch(() => ({}));
           if (!r.ok || !o.url) throw new Error(o.error || "No pudimos iniciar el pago.");
           location.href = o.url;
         } catch (e) { msg.textContent = e.message; b.disabled = false; }
       };
-      rBody.append(el("p", "cart-note", "Paga ahora el total en línea con Mercado Pago y tu hora queda lista."), b, msg);
+      rBody.append(el("p", "cart-note", "Paga la reserva de $10.000 con Mercado Pago y tu hora queda lista. El resto lo pagas en la consulta."), b, msg);
       const tb = transfer(); if (tb) rBody.append(tb);
       rBody.append(waLink(waTxt, tb ? "Enviar comprobante por WhatsApp" : "Prefiero pagar por WhatsApp"));
       rBody.lastChild.className = "btn btn-ghost cart-send";
     } else {
       const tb = transfer();
       if (tb) rBody.append(tb, waLink(waTxt, "Enviar comprobante por WhatsApp"));
-      else rBody.append(el("p", "cart-note", "Te enviaremos los datos para pagar por WhatsApp."), waLink(waTxt, "Avisar por WhatsApp"));
+      else rBody.append(el("p", "cart-note", "Te enviaremos por WhatsApp los datos para pagar la reserva de $10.000. El resto lo pagas en la consulta."), waLink(waTxt, "Avisar por WhatsApp"));
     }
   }
 

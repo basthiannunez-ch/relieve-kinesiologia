@@ -131,7 +131,7 @@
   <section id="horario" hidden>
     <div class="sec">
       <div class="sede-tabs" id="sede-tabs" role="group" aria-label="Sede"><button type="button" data-sede="la-herradura" aria-pressed="true">Sede La Herradura</button><button type="button" data-sede="las-tacas" aria-pressed="false">Sede Las Tacas</button></div>
-      <p class="hint">Elige la sede arriba. Cada cuadro es un bloque de 1 hora. De lunes a sábado vienen abiertas las horas normales de cada sede (La Herradura 9 a 14 y 15 a 18; Las Tacas 15 a 19). Toca un día, abre o cierra sus horas y guarda. Los clientes solo pueden reservar con 24 horas de anticipación.</p>
+      <p class="hint">Elige la sede arriba. Cada cuadro es un bloque de 1 hora. Vienen abiertas las horas normales de cada sede (La Herradura de lunes a sábado, 9 a 14 y 15 a 18; Las Tacas todos los días de 15 a 19, solo en temporada de verano). Toca un día, abre o cierra sus horas y guarda. Los clientes solo pueden reservar con 24 horas de anticipación.</p>
       <p class="hint" id="sede-modo"></p>
       <div class="cal-nav"><button type="button" class="ghost" id="cal-prev" aria-label="Mes anterior">‹</button><b id="cal-mes"></b><button type="button" class="ghost" id="cal-next" aria-label="Mes siguiente">›</button></div>
       <div class="cal" id="cal"></div>
@@ -146,6 +146,22 @@
         </div>
         <p class="hint" id="day-msg" role="status"></p>
       </div>
+      <details class="daybox" id="rango">
+        <summary><b>Cerrar o abrir varios días</b> <span class="hint">(vacaciones, feriados o la temporada de Las Tacas)</span></summary>
+        <form class="nueva" id="rango-form">
+          <div class="row">
+            <label>Desde<input name="desde" type="date" required></label>
+            <label>Hasta<input name="hasta" type="date" required></label>
+          </div>
+          <label>Sede<select name="sede"><option value="ambas">Las dos sedes</option><option value="la-herradura">Sede La Herradura</option><option value="las-tacas">Sede Las Tacas</option></select></label>
+          <div class="row">
+            <button type="submit" name="modo" value="cerrar">Cerrar esos días</button>
+            <button type="submit" name="modo" value="abrir" class="ghost">Abrir con horario normal</button>
+          </div>
+          <p class="hint">Las reservas que ya existen en esos días no se borran: revísalas en Reservas.</p>
+          <p class="hint" id="rango-msg" role="status"></p>
+        </form>
+      </details>
     </div>
   </section>
 
@@ -258,6 +274,7 @@
     AG = await agApi("GET");
     if (!MES) MES = AG.hoy.slice(0, 7);
     NF.fecha.min = AG.hoy; NF.fecha.max = AG.fin; if (!NF.fecha.value) NF.fecha.value = AG.hoy;
+    RF.desde.min = RF.hasta.min = AG.hoy; RF.desde.max = RF.hasta.max = AG.fin;
     horasNueva();
     $("sede-modo").textContent = AG.compartida
       ? "Por ahora atiendes sola: una hora reservada en una sede queda ocupada también en la otra."
@@ -374,7 +391,7 @@
       H.append(b);
     }
   }
-  $("day-base").onclick = () => { SEL = new Set(dow(DIA) === 0 ? [] : (AG.base[SEDE] || [])); $("day-msg").textContent = "Cambios sin guardar."; pintarHoras(); };
+  $("day-base").onclick = () => { SEL = new Set(((AG.dias || {})[SEDE] || [1, 2, 3, 4, 5, 6]).includes(dow(DIA)) ? (AG.base[SEDE] || []) : []); $("day-msg").textContent = "Cambios sin guardar."; pintarHoras(); };
   $("day-close").onclick = () => { SEL = new Set(); $("day-msg").textContent = "Cambios sin guardar."; pintarHoras(); };
   $("day-save").onclick = async () => {
     const b = $("day-save"); b.disabled = true; $("day-msg").textContent = "Guardando…";
@@ -382,6 +399,20 @@
     catch (e) { $("day-msg").textContent = "No se pudo guardar: " + e.message; }
     b.disabled = false;
   };
+  // ---------- Cerrar o abrir varios días ----------
+  const RF = $("rango-form");
+  RF.onsubmit = async (e) => {
+    e.preventDefault();
+    const modo = (e.submitter && e.submitter.value) || "cerrar";
+    RF.querySelectorAll("button").forEach((b) => (b.disabled = true)); $("rango-msg").textContent = "Guardando…";
+    try {
+      const out = await agApi("POST", { accion: "rango", modo, sede: RF.sede.value, desde: RF.desde.value, hasta: RF.hasta.value });
+      await cargarAgenda();
+      $("rango-msg").textContent = "Listo: " + out.dias + (out.dias === 1 ? " día " : " días ") + (modo === "cerrar" ? "cerrados." : "abiertos con horario normal.") + (out.conReserva ? " Ojo: hay " + out.conReserva + " reserva(s) en esas fechas." : "");
+    } catch (err) { $("rango-msg").textContent = "No se pudo guardar: " + err.message; }
+    RF.querySelectorAll("button").forEach((b) => (b.disabled = false));
+  };
+
   // ---------- Agregar reserva desde el panel ----------
   const NF = $("nueva-form");
   function filaServicio(id) {

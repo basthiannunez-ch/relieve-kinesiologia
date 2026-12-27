@@ -4,7 +4,7 @@
 import { put, del } from "@vercel/blob";
 import "../catalogo.js";
 import { json, leerCuerpo, limpiar } from "./_lib.js";
-import { leerAgenda, horasAbiertas, horasOcupadas, ahora, sumarDias, fechaValida, archivoDia, archivoReserva, agendaCompartida, SEDES, FIN, HORAS_BASE, HORA_MIN, HORA_MAX } from "./_agenda.js";
+import { leerAgenda, horasAbiertas, horasOcupadas, ahora, sumarDias, fechaValida, archivoDia, archivoReserva, agendaCompartida, horasNormales, DIAS_SEDE, SEDES, FIN, HORAS_BASE, HORA_MIN, HORA_MAX } from "./_agenda.js";
 
 const urlBlob = (u) => { try { return new URL(u).hostname.endsWith(".blob.vercel-storage.com"); } catch { return false; } };
 
@@ -22,7 +22,7 @@ export default async function handler(req, res) {
       const reservas = (await Promise.all(ag.reservas.filter((r) => r.fecha >= desde).map(async (r) => {
         try { const x = await fetch(r.url, { cache: "no-store" }); return x.ok ? { ...(await x.json()), ...r } : r; } catch { return r; }
       }))).sort((a, b) => (a.fecha + String(a.hora).padStart(2, "0")).localeCompare(b.fecha + String(b.hora).padStart(2, "0")));
-      return json(res, 200, { hoy, fin: FIN, base: HORAS_BASE, min: HORA_MIN, max: HORA_MAX, horas, reservas, compartida: agendaCompartida() });
+      return json(res, 200, { hoy, fin: FIN, base: HORAS_BASE, dias: DIAS_SEDE, min: HORA_MIN, max: HORA_MAX, horas, reservas, compartida: agendaCompartida() });
     }
     if (req.method === "POST") {
       const b = await leerCuerpo(req);
@@ -35,6 +35,26 @@ export default async function handler(req, res) {
         await put(archivoDia(sedeDia, b.fecha, horas), JSON.stringify({ fecha: b.fecha, sede: sedeDia, horas }), { access: "public", contentType: "application/json", addRandomSuffix: false });
         if (viejos.length) await del(viejos);
         return json(res, 200, { ok: true, fecha: b.fecha, sede: sedeDia, horas });
+      }
+      if (b.accion === "rango") {
+        // Cerrar o abrir varios días seguidos de una vez (vacaciones, feriados, temporada).
+        const desde = String(b.desde || ""), hasta = String(b.hasta || "");
+        if (!fechaValida(desde) || !fechaValida(hasta) || hasta < desde) return json(res, 400, { error: "Revisa las fechas: «hasta» debe ser igual o posterior a «desde»." });
+        if (hasta > FIN) return json(res, 400, { error: "La agenda llega hasta el " + FIN + "." });
+        const sedes = b.sede === "ambas" ? SEDES : SEDES.includes(b.sede) ? [b.sede] : [];
+        if (!sedes.length) return json(res, 400, { error: "Elige la sede." });
+        if (!["cerrar", "abrir"].includes(b.modo)) return json(res, 400, { error: "Acción no válida" });
+        const fechas = []; for (let f = desde; f <= hasta; f = sumarDias(f, 1)) fechas.push(f);
+        if (fechas.length > 120) return json(res, 400, { error: "Máximo 120 días por vez." });
+        const ag = await leerAgenda(); const viejos = [];
+        for (const s of sedes) for (const f of fechas) {
+          const horas = b.modo === "cerrar" ? [] : horasNormales(s, f);
+          await put(archivoDia(s, f, horas), JSON.stringify({ fecha: f, sede: s, horas }), { access: "public", contentType: "application/json", addRandomSuffix: false });
+          viejos.push(...(((ag.ajustes[s] || {})[f] || {}).archivos || []));
+        }
+        if (viejos.length) await del(viejos);
+        const conReserva = ag.reservas.filter((r) => sedes.includes(r.sede) && r.fecha >= desde && r.fecha <= hasta).length;
+        return json(res, 200, { ok: true, dias: fechas.length, conReserva });
       }
       if (b.accion === "crear") {
         const byId = Object.fromEntries(globalThis.CATALOGO.map((x) => [x.id, x]));

@@ -10,10 +10,10 @@ import { list } from "@vercel/blob";
 
 export const ZONA = "America/Santiago";
 export const FIN = "2027-12-31";
-// Horario normal de cada sede, de lunes a sábado (bloques de 1 hora; 15 = 15:00 a 16:00).
+// Horario normal de cada sede (bloques de 1 hora; 15 = 15:00 a 16:00).
 export const HORAS_BASE = {
-  "la-herradura": [9, 10, 11, 12, 13, 15, 16, 17], // 9-14 y 15-18
-  "las-tacas": [15, 16, 17, 18],                   // 15-19
+  "la-herradura": [9, 10, 11, 12, 13, 15, 16, 17], // lunes a sábado 9-14 y 15-18
+  "las-tacas": [15, 16, 17, 18],                   // lunes a domingo 15-19, en verano
 };
 export const SEDES = Object.keys(HORAS_BASE);
 export const COD = { "la-herradura": "", "las-tacas": "lt" };
@@ -31,7 +31,16 @@ export const archivoReserva = (estado, sede, fecha, hora, bloques, id) => `agend
 
 export const pad = (n) => String(n).padStart(2, "0");
 export const diaSemana = (fecha) => { const [y, m, d] = fecha.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
-export const horasBase = (sede, fecha) => (diaSemana(fecha) === 0 ? [] : (HORAS_BASE[sede] || []).slice());
+// Días de la semana en que atiende cada sede (0 = domingo).
+export const DIAS_SEDE = { "la-herradura": [1, 2, 3, 4, 5, 6], "las-tacas": [0, 1, 2, 3, 4, 5, 6] };
+// Las Tacas solo atiende en temporada de verano: fuera de estas fechas viene cerrada (la dueña igual puede abrir días en el panel).
+export const TEMPORADA = { "las-tacas": [["2027-01-05", "2027-03-15"], ["2027-12-15", "2027-12-31"]] };
+// Días cerrados de antemano (feriados, vacaciones). La dueña también los puede cerrar o abrir en el panel.
+export const CERRADOS = { "la-herradura": ["2026-12-31", "2027-01-01", "2027-01-02"], "las-tacas": [] };
+// Horario normal de un día, sin mirar temporada ni días cerrados (lo usa el botón "Horario normal" del panel).
+export const horasNormales = (sede, fecha) => ((DIAS_SEDE[sede] || []).includes(diaSemana(fecha)) ? (HORAS_BASE[sede] || []).slice() : []);
+export const enTemporada = (sede, fecha) => !TEMPORADA[sede] || TEMPORADA[sede].some(([a, b]) => fecha >= a && fecha <= b);
+export const horasBase = (sede, fecha) => ((CERRADOS[sede] || []).includes(fecha) || !enTemporada(sede, fecha) ? [] : horasNormales(sede, fecha));
 export const fechaValida = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !isNaN(Date.parse(f + "T00:00:00Z")) && new Date(f + "T00:00:00Z").toISOString().slice(0, 10) === f;
 
 // Fecha y hora actual en Chile.
