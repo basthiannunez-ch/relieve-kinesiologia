@@ -55,3 +55,16 @@ globalThis.calcularBloques = function (items) {
   if (sesiones > 1) minutos += globalThis.MARGEN_MIN * (sesiones - 1);
   return { minutos, bloques: Math.max(1, Math.ceil(minutos / 60)) };
 };
+
+// RUT chileno (para la boleta): limpia, valida el dígito verificador y lo deja como 12.345.678-5.
+globalThis.formatoRut = function (v) {
+  const s = String(v || "").toUpperCase().replace(/[^0-9K]/g, "");
+  if (s.length < 2) return "";
+  const cuerpo = s.slice(0, -1), dv = s.slice(-1);
+  if (!/^\d{7,8}$/.test(cuerpo)) return "";
+  let suma = 0, m = 2;
+  for (let i = cuerpo.length - 1; i >= 0; i--) { suma += Number(cuerpo[i]) * m; m = m === 7 ? 2 : m + 1; }
+  const r = 11 - (suma % 11); const esperado = r === 11 ? "0" : r === 10 ? "K" : String(r);
+  if (dv !== esperado) return "";
+  return cuerpo.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "-" + dv;
+};

@@ -62,6 +62,7 @@ export default async function handler(req, res) {
         if (!items.length) return json(res, 400, { error: "Elige al menos un servicio." });
         const nombre = limpiar(b.nombre, 60), telefono = limpiar(b.telefono, 30), nota = limpiar(b.nota, 400);
         if (nombre.length < 2) return json(res, 400, { error: "Escribe el nombre del cliente." });
+        const rut = globalThis.formatoRut(b.rut) || "", correo = limpiar(b.correo, 80);
         const fecha = String(b.fecha || ""), hora = parseInt(b.hora, 10);
         if (!fechaValida(fecha) || fecha > FIN || !(hora >= HORA_MIN && hora <= HORA_MAX)) return json(res, 400, { error: "Elige un día y una hora." });
         const { minutos, bloques } = globalThis.calcularBloques(items);
@@ -71,7 +72,7 @@ export default async function handler(req, res) {
         for (let k = 0; k < bloques; k++) if (occ && occ.has(hora + k)) return json(res, 409, { error: "Ya hay una reserva a las " + (hora + k) + ":00 ese día." });
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
         const ahoraIso = new Date().toISOString();
-        const data = { id, fecha, hora, bloques, minutos, sede, nombre, telefono, nota, origen: "panel",
+        const data = { id, fecha, hora, bloques, minutos, sede, nombre, rut, correo, telefono, nota, origen: "panel",
           items: items.map((i) => ({ id: i.id, qty: i.qty, nombre: byId[i.id].nombre, min: byId[i.id].min, precio: byId[i.id].precio })),
           total: items.reduce((t, i) => t + byId[i.id].precio * i.qty, 0), creada: ahoraIso, aceptada: ahoraIso };
         await put(archivoReserva("a", sede, fecha, hora, bloques, id), JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });

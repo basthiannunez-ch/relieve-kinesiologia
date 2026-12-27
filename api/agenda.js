@@ -27,6 +27,10 @@ export default async function handler(req, res) {
       const nombre = limpiar(b.nombre, 60), telefono = limpiar(b.telefono, 30), nota = limpiar(b.nota, 400);
       if (nombre.length < 2) return json(res, 400, { error: "Escribe tu nombre." });
       if (telefono.replace(/\D/g, "").length < 8) return json(res, 400, { error: "Escribe un teléfono o WhatsApp válido." });
+      const rut = globalThis.formatoRut(b.rut);
+      if (!rut) return json(res, 400, { error: "Revisa tu RUT: el dígito verificador no calza." });
+      const correo = limpiar(b.correo, 80);
+      if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return json(res, 400, { error: "Revisa tu correo." });
       const sede = String(b.sede || "");
       if (!globalThis.SEDES[sede]) return json(res, 400, { error: "Elige tu sede." });
       const fuera = items.filter((i) => !globalThis.sedePermite(sede, i.id)).map((i) => byId[i.id].nombre);
@@ -39,7 +43,7 @@ export default async function handler(req, res) {
 
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
       const data = {
-        id, fecha, hora, bloques, minutos, sede, nombre, telefono, nota,
+        id, fecha, hora, bloques, minutos, sede, nombre, rut, correo, telefono, nota,
         items: items.map((i) => ({ id: i.id, qty: i.qty, nombre: byId[i.id].nombre, min: byId[i.id].min, precio: byId[i.id].precio })),
         total: items.reduce((t, i) => t + byId[i.id].precio * i.qty, 0),
         creada: new Date().toISOString(),

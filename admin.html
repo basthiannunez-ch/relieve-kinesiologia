@@ -102,7 +102,9 @@
         <summary><b>+ Agregar reserva</b> <span class="hint">(si te piden hora en persona, por teléfono o WhatsApp)</span></summary>
         <form class="nueva" id="nueva-form">
           <label>Nombre del cliente<input name="nombre" required maxlength="60" autocomplete="off"></label>
+          <label>RUT (opcional, para la boleta)<input name="rut" maxlength="12" autocomplete="off" placeholder="12.345.678-9"></label>
           <label>Teléfono (opcional)<input name="telefono" type="tel" maxlength="30" autocomplete="off"></label>
+          <label>Correo (opcional)<input name="correo" type="email" maxlength="80" autocomplete="off"></label>
           <label>Sede<select name="sede" required><option value="la-herradura">Sede La Herradura</option><option value="las-tacas">Sede Las Tacas</option></select></label>
           <div class="nueva-items" id="nueva-items"></div>
           <button type="button" class="ghost" id="nueva-mas">+ Otro servicio</button>
@@ -301,6 +303,7 @@
     const p = document.createElement("p");
     p.textContent = (r.items || []).map((i) => i.qty + " x " + i.nombre).join("\n") + (r.total ? "\nTotal: " + clp(r.total) : "") + (r.minutos ? " · " + r.minutos + " min" : "");
     el.append(tag, when, m, p);
+    if (r.rut || r.correo) { const d = document.createElement("p"); d.className = "meta"; d.textContent = "Boleta: " + [r.rut && "RUT " + r.rut, r.correo].filter(Boolean).join(" · "); el.append(d); }
     if (r.nota) { const n = document.createElement("p"); n.className = "meta"; n.textContent = "Nota: " + r.nota; el.append(n); }
     const row = document.createElement("div"); row.className = "row";
     const texto = r.estado === "aceptada"
@@ -449,7 +452,7 @@
     e.preventDefault();
     const btn = NF.querySelector("button[type=submit]"); btn.disabled = true; $("nueva-msg").textContent = "Guardando…";
     try {
-      await agApi("POST", { accion: "crear", nombre: NF.nombre.value, telefono: NF.telefono.value, sede: NF.sede.value, nota: NF.nota.value, fecha: NF.fecha.value, hora: Number(NF.hora.value), items: itemsNueva() });
+      await agApi("POST", { accion: "crear", nombre: NF.nombre.value, rut: NF.rut.value, correo: NF.correo.value, telefono: NF.telefono.value, sede: NF.sede.value, nota: NF.nota.value, fecha: NF.fecha.value, hora: Number(NF.hora.value), items: itemsNueva() });
       const f = NF.fecha.value; NF.reset(); $("nueva-items").replaceChildren(); filaServicio(); NF.fecha.value = f;
       await cargarAgenda(); horasNueva();
       $("nueva-msg").textContent = "Listo, reserva guardada y esas horas quedaron bloqueadas en la página.";

@@ -225,16 +225,21 @@
     const form = el("form", "book-form");
     const campo = (lab, attrs) => { const l = el("label", null, lab); const i = el(attrs.tag || "input"); Object.assign(i, attrs); delete i.tag; l.append(i); return [l, i]; };
     const [lN, iN] = campo("Tu nombre", { name: "nombre", required: true, autocomplete: "name", maxLength: 60 });
+    const [lR, iR] = campo("Tu RUT (para la boleta)", { name: "rut", required: true, placeholder: "12.345.678-9", maxLength: 12, inputMode: "text", autocomplete: "off" });
+    iR.addEventListener("blur", () => { const f = formatoRut(iR.value); if (f) iR.value = f; });
+    const [lE, iE] = campo("Tu correo (opcional, para enviarte la boleta)", { name: "correo", type: "email", autocomplete: "email", maxLength: 80 });
     const [lT, iT] = campo("Tu teléfono (WhatsApp)", { name: "telefono", type: "tel", required: true, autocomplete: "tel", placeholder: "+56 9 …", maxLength: 30 });
     const [lO, iO] = campo("Algo que debamos saber (opcional)", { tag: "textarea", name: "nota", rows: 2, maxLength: 400 });
     const trampa = el("input"); trampa.name = "sitio"; trampa.tabIndex = -1; trampa.autocomplete = "off"; trampa.className = "t-trap"; trampa.setAttribute("aria-hidden", "true");
     const msg = el("p", "pay-msg"); msg.setAttribute("role", "status");
     const go = el("button", "btn btn-main cart-send", "Agendar · " + pad(hora) + ":00"); go.type = "submit";
-    form.append(lN, lT, lO, trampa, el("p", "cart-note", SEDES[sede].nombre + (SEDES[sede].direccion ? " · " + SEDES[sede].direccion : "") + ". Reservas con $10.000 y el resto lo pagas en la consulta. Te escribiremos a este teléfono para confirmar. Si avisas con 24 horas de anticipación puedes reagendar o recuperar tu reserva."), go, msg);
+    form.append(lN, lR, lT, lE, lO, trampa, el("p", "cart-note", SEDES[sede].nombre + (SEDES[sede].direccion ? " · " + SEDES[sede].direccion : "") + ". Reservas con $10.000 y el resto lo pagas en la consulta. Te escribiremos a este teléfono para confirmar. Si avisas con 24 horas de anticipación puedes reagendar o recuperar tu reserva."), go, msg);
     form.onsubmit = async (e) => {
-      e.preventDefault(); go.disabled = true; msg.textContent = "Enviando…";
+      e.preventDefault();
+      if (!formatoRut(iR.value)) { msg.textContent = "Revisa tu RUT: el dígito verificador no calza."; iR.focus(); return; }
+      go.disabled = true; msg.textContent = "Enviando…";
       try {
-        const r = await fetch("/api/agenda", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: cart, sede, fecha: dia, hora, nombre: iN.value, telefono: iT.value, nota: iO.value, sitio: trampa.value }) });
+        const r = await fetch("/api/agenda", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: cart, sede, fecha: dia, hora, nombre: iN.value, rut: iR.value, correo: iE.value, telefono: iT.value, nota: iO.value, sitio: trampa.value }) });
         const out = await r.json().catch(() => ({}));
         if (!r.ok) {
           msg.textContent = out.error || "No pudimos guardar tu reserva.";
