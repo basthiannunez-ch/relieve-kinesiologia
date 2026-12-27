@@ -4,7 +4,7 @@
 import { put, del } from "@vercel/blob";
 import "../catalogo.js";
 import { json, leerCuerpo, limpiar } from "./_lib.js";
-import { leerAgenda, horasAbiertas, horasOcupadas, ahora, sumarDias, fechaValida, FIN, HORAS_BASE, HORA_MIN, HORA_MAX } from "./_agenda.js";
+import { leerAgenda, horasAbiertas, horasOcupadas, ahora, sumarDias, fechaValida, archivoDia, archivoReserva, agendaCompartida, SEDES, FIN, HORAS_BASE, HORA_MIN, HORA_MAX } from "./_agenda.js";
 
 const urlBlob = (u) => { try { return new URL(u).hostname.endsWith(".blob.vercel-storage.com"); } catch { return false; } };
 
@@ -17,23 +17,24 @@ export default async function handler(req, res) {
       const ag = await leerAgenda();
       const hoy = ahora().fecha;
       const horas = {};
-      for (let f = hoy; f <= FIN; f = sumarDias(f, 1)) horas[f] = horasAbiertas(ag.ajustes, f);
+      for (const s of SEDES) { horas[s] = {}; for (let f = hoy; f <= FIN; f = sumarDias(f, 1)) horas[s][f] = horasAbiertas(ag.ajustes, s, f); }
       const desde = sumarDias(hoy, -1);
       const reservas = (await Promise.all(ag.reservas.filter((r) => r.fecha >= desde).map(async (r) => {
         try { const x = await fetch(r.url, { cache: "no-store" }); return x.ok ? { ...(await x.json()), ...r } : r; } catch { return r; }
       }))).sort((a, b) => (a.fecha + String(a.hora).padStart(2, "0")).localeCompare(b.fecha + String(b.hora).padStart(2, "0")));
-      return json(res, 200, { hoy, fin: FIN, base: HORAS_BASE, min: HORA_MIN, max: HORA_MAX, horas, reservas });
+      return json(res, 200, { hoy, fin: FIN, base: HORAS_BASE, min: HORA_MIN, max: HORA_MAX, horas, reservas, compartida: agendaCompartida() });
     }
     if (req.method === "POST") {
       const b = await leerCuerpo(req);
       if (b.accion === "dia") {
         if (!fechaValida(b.fecha) || b.fecha > FIN) return json(res, 400, { error: "Fecha no válida" });
+        const sedeDia = SEDES.includes(b.sede) ? b.sede : "la-herradura";
         const horas = [...new Set((Array.isArray(b.horas) ? b.horas : []).map(Number).filter((h) => Number.isInteger(h) && h >= HORA_MIN && h <= HORA_MAX))].sort((x, y) => x - y);
         const ag = await leerAgenda();
-        const viejos = (ag.ajustes[b.fecha] || {}).archivos || [];
-        await put(`agenda/${b.fecha.slice(0, 7)}/d-${b.fecha.slice(8)}-h${horas.join(".")}-${Date.now()}.json`, JSON.stringify({ fecha: b.fecha, horas }), { access: "public", contentType: "application/json", addRandomSuffix: false });
+        const viejos = (ag.ajustes[sedeDia][b.fecha] || {}).archivos || [];
+        await put(archivoDia(sedeDia, b.fecha, horas), JSON.stringify({ fecha: b.fecha, sede: sedeDia, horas }), { access: "public", contentType: "application/json", addRandomSuffix: false });
         if (viejos.length) await del(viejos);
-        return json(res, 200, { ok: true, fecha: b.fecha, horas });
+        return json(res, 200, { ok: true, fecha: b.fecha, sede: sedeDia, horas });
       }
       if (b.accion === "crear") {
         const byId = Object.fromEntries(globalThis.CATALOGO.map((x) => [x.id, x]));
@@ -45,14 +46,15 @@ export default async function handler(req, res) {
         if (!fechaValida(fecha) || fecha > FIN || !(hora >= HORA_MIN && hora <= HORA_MAX)) return json(res, 400, { error: "Elige un día y una hora." });
         const { minutos, bloques } = globalThis.calcularBloques(items);
         if (hora + bloques - 1 > HORA_MAX) return json(res, 400, { error: "Esa reserva termina después de las " + (HORA_MAX + 1) + ":00. Elige una hora más temprana." });
-        const occ = horasOcupadas((await leerAgenda()).reservas)[fecha];
+        const sede = SEDES.includes(b.sede) ? String(b.sede) : "la-herradura";
+        const occ = horasOcupadas((await leerAgenda()).reservas, sede)[fecha];
         for (let k = 0; k < bloques; k++) if (occ && occ.has(hora + k)) return json(res, 409, { error: "Ya hay una reserva a las " + (hora + k) + ":00 ese día." });
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
         const ahoraIso = new Date().toISOString();
-        const data = { id, fecha, hora, bloques, minutos, nombre, telefono, nota, origen: "panel",
+        const data = { id, fecha, hora, bloques, minutos, sede, nombre, telefono, nota, origen: "panel",
           items: items.map((i) => ({ id: i.id, qty: i.qty, nombre: byId[i.id].nombre, min: byId[i.id].min, precio: byId[i.id].precio })),
           total: items.reduce((t, i) => t + byId[i.id].precio * i.qty, 0), creada: ahoraIso, aceptada: ahoraIso };
-        await put(`agenda/${fecha.slice(0, 7)}/r-a-${fecha.slice(8)}-${hora}-${bloques}-${id}.json`, JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });
+        await put(archivoReserva("a", sede, fecha, hora, bloques, id), JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });
         return json(res, 201, { ok: true, id, bloques });
       }
       if (["aceptar", "rechazar", "cancelar"].includes(b.accion)) {
